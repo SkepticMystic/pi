@@ -543,6 +543,29 @@ describe("viewport layout", () => {
 		}
 	});
 
+	it("draws the scrollbar in its column past the end of shorter lines", () => {
+		const link = "\x1b]8;;https://a.com\x07";
+		const lines = ["", "ab", "\x1b[42mab", `${link}日本`, "\x1b[31mabcde\x1b[39m", "\x1b[42mabcdef\x1b[49m"];
+		const content = { render: () => lines, invalidate: () => {} };
+		const scrollView = new ScrollView(content, {
+			scrollbar: "always",
+			scrollbarTrackStyle: (text) => text,
+			scrollbarThumbStyle: (text) => text,
+		});
+		const frame = renderLayoutFrame(scrollView, 6, 6, () => {});
+
+		assert.deepStrictEqual(frame.lines.map(stripTerminalSequences), [
+			"     ┃",
+			"ab   ┃",
+			"ab   ┃",
+			"日本 ┃",
+			"abcde┃",
+			"abcde┃",
+		]);
+		// Neither the style nor the link of the line reaches the scrollbar.
+		for (const line of frame.lines) assert.ok(line.includes("\x1b[0m\x1b]8;;\x07┃"));
+	});
+
 	it("updates reserved scrollbar layout at runtime", () => {
 		const scrollView = new ScrollView(new Text("123456", 0, 0), { scrollbar: "always" });
 		const render = () => renderLayoutFrame(new HStack([scrollView], { align: "start" }), 6, 2, () => {});

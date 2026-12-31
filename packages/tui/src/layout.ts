@@ -262,6 +262,12 @@ function replaceScrollbarCell(
 ): string {
 	if (isImageLine(line)) return line;
 
+	// A line that ends before the scrollbar has no cell to replace, so it needs no splitting into graphemes.
+	const lineWidth = visibleWidth(line);
+	if (lineWidth <= column) {
+		return `${line}${" ".repeat(column - lineWidth)}\x1b[0m\x1b]8;;\x07${replacement}`;
+	}
+
 	const graphemeRange = getGraphemeCellRange(line, column);
 	const start = graphemeRange?.start ?? column;
 	const end = graphemeRange?.end ?? column + 1;
