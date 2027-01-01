@@ -20,4 +20,9 @@ describe("overlay across the whole row", () => {
 		const out = compositeTuiLine(base, "012345678日", 0, 10, 10);
 		assert.strictEqual(out, `${SEGMENT_RESET}012345678 ${SEGMENT_RESET}`);
 	});
+
+	it("keeps the base line beside an overlay that starts at the first column but is narrower", () => {
+		const out = compositeTuiLine("0123456789", "ab", 0, 4, 10);
+		assert.strictEqual(out, `${SEGMENT_RESET}ab  ${SEGMENT_RESET}456789`);
+	});
 });
