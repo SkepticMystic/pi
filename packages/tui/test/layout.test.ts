@@ -543,27 +543,34 @@ describe("viewport layout", () => {
 		}
 	});
 
-	it("draws the scrollbar in its column past the end of shorter lines", () => {
+	it("draws an auto scrollbar in its column past the end of shorter lines", () => {
+		// Each line and the background the scrollbar cell should keep. "always" pads lines before the scrollbar is drawn.
 		const link = "\x1b]8;;https://a.com\x07";
-		const lines = ["", "ab", "\x1b[42mab", `${link}日本`, "\x1b[31mabcde\x1b[39m", "\x1b[42mabcdef\x1b[49m"];
-		const content = { render: () => lines, invalidate: () => {} };
+		const cases = [
+			["", "     ┃", ""],
+			["ab", "ab   ┃", ""],
+			["\x1b[42mab", "ab   ┃", ""],
+			[`${link}日本`, "日本 ┃", ""],
+			["\x1b[31mabcde\x1b[39m", "abcde┃", ""],
+			["\x1b[42mabcde\x1b[39m", "abcde┃", ""],
+			["\x1b[42mabcdef\x1b[49m", "abcde┃", "\x1b[42m"],
+		] as const;
+		const content = { render: () => ["top", ...cases.map(([line]) => line)], invalidate: () => {} };
 		const scrollView = new ScrollView(content, {
-			scrollbar: "always",
-			scrollbarTrackStyle: (text) => text,
-			scrollbarThumbStyle: (text) => text,
+			scrollbar: "auto",
+			scrollbarTrackStyle: () => "┃",
+			scrollbarThumbStyle: () => "┃",
 		});
-		const frame = renderLayoutFrame(scrollView, 6, 6, () => {});
+		renderLayoutFrame(scrollView, 6, cases.length, () => {});
+		scrollView.scrollBy(1);
+		const frame = renderLayoutFrame(scrollView, 6, cases.length, () => {});
 
-		assert.deepStrictEqual(frame.lines.map(stripTerminalSequences), [
-			"     ┃",
-			"ab   ┃",
-			"ab   ┃",
-			"日本 ┃",
-			"abcde┃",
-			"abcde┃",
-		]);
-		// Neither the style nor the link of the line reaches the scrollbar.
-		for (const line of frame.lines) assert.ok(line.includes("\x1b[0m\x1b]8;;\x07┃"));
+		for (const [index, [line, text, background]] of cases.entries()) {
+			const painted = frame.lines[index]!;
+			assert.strictEqual(stripTerminalSequences(painted), text);
+			// Neither the style nor the link of the line reaches the scrollbar, only the background of the cell it covers.
+			assert.ok(painted.endsWith(`\x1b[0m\x1b]8;;\x07${background}┃`), JSON.stringify({ line, painted }));
+		}
 	});
 
 	it("updates reserved scrollbar layout at runtime", () => {
