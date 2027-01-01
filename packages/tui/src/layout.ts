@@ -8,6 +8,7 @@ import {
 	getActiveBackgroundAnsi,
 	getGraphemeCellRange,
 	sliceByColumn,
+	sliceWithWidth,
 	visibleWidth,
 } from "./utils.ts";
 
@@ -262,10 +263,16 @@ function replaceScrollbarCell(
 ): string {
 	if (isImageLine(line)) return line;
 
+	// A line that ends before the scrollbar has no cell to replace, so it needs no splitting into graphemes.
+	const lineWidth = visibleWidth(line);
+	if (lineWidth <= column) {
+		return `${line}${" ".repeat(column - lineWidth)}\x1b[0m\x1b]8;;\x07${replacement}`;
+	}
+
 	const graphemeRange = getGraphemeCellRange(line, column);
 	const start = graphemeRange?.start ?? column;
 	const end = graphemeRange?.end ?? column + 1;
-	const before = sliceByColumn(line, 0, start, true);
+	const before = sliceWithWidth(line, 0, start, true);
 	const target = sliceByColumn(line, start, end - start, true);
 	const after = sliceByColumn(line, end, Math.max(0, totalWidth - end), true);
 
@@ -277,11 +284,11 @@ function replaceScrollbarCell(
 		targetPrefix += ansi.code;
 		targetIndex += ansi.length;
 	}
-	const beforePadding = " ".repeat(Math.max(0, start - visibleWidth(before)));
+	const beforePadding = " ".repeat(Math.max(0, start - before.width));
 	const cellPaddingBefore = " ".repeat(Math.max(0, column - start));
 	const cellPaddingAfter = " ".repeat(Math.max(0, end - column - 1));
 	const targetStyle = `\x1b[0m\x1b]8;;\x07${preserveTargetBackground ? getActiveBackgroundAnsi(targetPrefix) : ""}`;
-	return `${before}${beforePadding}${targetStyle}${cellPaddingBefore}${replacement}${cellPaddingAfter}${after}`;
+	return `${before.text}${beforePadding}${targetStyle}${cellPaddingBefore}${replacement}${cellPaddingAfter}${after}`;
 }
 
 export function getScrollbarGeometry(box: LayoutBox, includeHiddenAuto = false): ScrollbarGeometry | undefined {

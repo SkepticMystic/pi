@@ -543,6 +543,36 @@ describe("viewport layout", () => {
 		}
 	});
 
+	it("draws an auto scrollbar in its column past the end of shorter lines", () => {
+		// Each line and the background the scrollbar cell should keep. "always" pads lines before the scrollbar is drawn.
+		const link = "\x1b]8;;https://a.com\x07";
+		const cases = [
+			["", "     ┃", ""],
+			["ab", "ab   ┃", ""],
+			["\x1b[42mab", "ab   ┃", ""],
+			[`${link}日本`, "日本 ┃", ""],
+			["\x1b[31mabcde\x1b[39m", "abcde┃", ""],
+			["\x1b[42mabcde\x1b[39m", "abcde┃", ""],
+			["\x1b[42mabcdef\x1b[49m", "abcde┃", "\x1b[42m"],
+		] as const;
+		const content = { render: () => ["top", ...cases.map(([line]) => line)], invalidate: () => {} };
+		const scrollView = new ScrollView(content, {
+			scrollbar: "auto",
+			scrollbarTrackStyle: () => "┃",
+			scrollbarThumbStyle: () => "┃",
+		});
+		renderLayoutFrame(scrollView, 6, cases.length, () => {});
+		scrollView.scrollBy(1);
+		const frame = renderLayoutFrame(scrollView, 6, cases.length, () => {});
+
+		for (const [index, [line, text, background]] of cases.entries()) {
+			const painted = frame.lines[index]!;
+			assert.strictEqual(stripTerminalSequences(painted), text);
+			// Neither the style nor the link of the line reaches the scrollbar, only the background of the cell it covers.
+			assert.ok(painted.endsWith(`\x1b[0m\x1b]8;;\x07${background}┃`), JSON.stringify({ line, painted }));
+		}
+	});
+
 	it("updates reserved scrollbar layout at runtime", () => {
 		const scrollView = new ScrollView(new Text("123456", 0, 0), { scrollbar: "always" });
 		const render = () => renderLayoutFrame(new HStack([scrollView], { align: "start" }), 6, 2, () => {});
