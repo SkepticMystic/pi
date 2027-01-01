@@ -732,6 +732,14 @@ export function compositeTuiLine(
 ): string {
 	if (isImageLine(baseLine)) return baseLine;
 
+	// An overlay across the whole row leaves nothing of the base line, so neither has to be split into graphemes.
+	if (startCol === 0 && overlayWidth === totalWidth) {
+		const width = visibleWidth(overlayLine);
+		if (width <= totalWidth) {
+			return `${SEGMENT_RESET}${overlayLine}${" ".repeat(totalWidth - width)}${SEGMENT_RESET}`;
+		}
+	}
+
 	const afterStart = startCol + overlayWidth;
 	const base = extractSegments(baseLine, startCol, afterStart, totalWidth - afterStart, true);
 	const overlay = sliceWithWidth(overlayLine, 0, overlayWidth, true);
